@@ -38,7 +38,7 @@ npm run dev                  # http://localhost:3000
 | `DATABASE_URL` | Local + Vercel | Neon Postgres connection string (already set on Vercel). |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Local or Vercel | Gemini API key from https://aistudio.google.com/apikey. Used first when present. |
 | `GROQ_API_KEY` | Local or Vercel | Groq API key from https://console.groq.com/keys (free tier). Used when Gemini key is absent. |
-| `CHAT_MODEL` | Optional | Model id override, e.g. `gemini-2.5-flash` or `llama-3.3-70b-versatile`. |
+| `CHAT_MODEL` | Optional | Model id override, e.g. `gemini-2.5-flash` or `openai/gpt-oss-120b`. |
 | `AI_GATEWAY_API_KEY` | Optional | Vercel AI Gateway key. On Vercel the SDK can use OIDC, but Gateway needs account credits (a card). |
 
 Vercel redeploys automatically on `git push`. After adding an env var, redeploy from the Vercel dashboard or push a commit.
