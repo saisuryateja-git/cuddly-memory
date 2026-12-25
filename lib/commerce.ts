@@ -309,7 +309,7 @@ export async function cancelOrder(user: any, orderId?: string) {
   const r = await db.query(
     `update orders set cancelled_at = now()
      where id = $1 and user_id = $2 and cancelled_at is null
-       and now() < placed_at + ($3 * interval '1 second')
+       and now() < placed_at + ($3::int * interval '1 second')
      returning *`, [existing.order_id, user.id, 3 * SECONDS_PER_STEP]);
   if (!r.rowCount) throw new UserError("This order can no longer be cancelled.", 409);
   return toOrder(r.rows[0]);

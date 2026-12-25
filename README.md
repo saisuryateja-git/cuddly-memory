@@ -1,9 +1,191 @@
 # Twiggy Genie
-In progress, see HANDOFF.md.
+
+Order food by talking to any AI assistant over MCP, or use the built-in Genie web chat.
+Built for a solo hackathon: Next.js 16 + TypeScript, Neon Postgres (`pg`), MCP TypeScript SDK v1, zod, Vercel AI SDK 7 + Gemini/Groq.
+
+- **Live app:** https://cuddly-memory-theta.vercel.app
+- **MCP endpoint:** https://cuddly-memory-theta.vercel.app/mcp (Streamable HTTP, `Authorization: Bearer <token>`)
+
+## Feature status
+
+| # | Feature | Status |
+|---|---------|--------|
+| M1 | Signup/login, profile (address, diet, allergens, budget), per-user isolation | **Works live.** scrypt passwords, hashed tokens, HttpOnly cookie, isolation checked in `scripts/smoke.mjs`. |
+| M2 | Commerce API: search filters (cuisine, veg, price, rating, ETA), menus, carts, PLACED > ACCEPTED > PREPARING > OUT_FOR_DELIVERY > DELIVERED, closed restaurants refuse | **Works live.** Smoke test covers filters/menus/cart/closed refusal; order lifecycle is covered by unit tests and place/track/cancel endpoints. |
+| M3 | MCP in Inspector / Claude Desktop / Cursor | **Works live.** All 8 tools with typed input/output schemas verified by smoke test. |
+| M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Code and deployment done. Needs one LLM key in Vercel env** (see Environment). Without a key the route returns a clear error event. |
+| M5 | Safety in code: allergens, diet, second confirmation above Rs 2000, ignore injected restaurant text | **Works live.** Smoke test blocks unsafe dishes, request-level "no peanuts", description leaks and cross-user data. |
+| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | Script ready (`scripts/eval.mjs`, 40 intents). Results are added after the LLM key is set and restaurants are open in IST. |
+
+## Setup (local)
+
+Needs Node.js 22 or newer (AI SDK 7 requires it).
+
+```bash
+git clone https://github.com/saisuryateja-git/cuddly-memory.git
+cd cuddly-memory
+npm install
+cp .env.example .env.local   # fill DATABASE_URL and one LLM key
+npm run dev                  # http://localhost:3000
+```
+
+> **Warning:** `npm run seed` **drops and recreates every table** and reloads the dataset. Never run it on the live Neon database. The live database is already seeded with 120 restaurants and 3000 dishes.
+
+### Environment variables
+
+| Name | Where | Purpose |
+|------|-------|---------|
+| `DATABASE_URL` | Local + Vercel | Neon Postgres connection string (already set on Vercel). |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Local or Vercel | Gemini API key from https://aistudio.google.com/apikey. Used first when present. |
+| `GROQ_API_KEY` | Local or Vercel | Groq API key from https://console.groq.com/keys (free tier). Used when Gemini key is absent. |
+| `CHAT_MODEL` | Optional | Model id override, e.g. `gemini-2.5-flash` or `llama-3.3-70b-versatile`. |
+| `AI_GATEWAY_API_KEY` | Optional | Vercel AI Gateway key. On Vercel the SDK can use OIDC, but Gateway needs account credits (a card). |
+
+Vercel redeploys automatically on `git push`. After adding an env var, redeploy from the Vercel dashboard or push a commit.
+
+## Test logins (live demo accounts)
+
+| Email | Password | Profile |
+|-------|----------|---------|
+| `demo.veg@twiggy.test` | `TwiggyDemo123!` | veg, peanut allergy, Bengaluru, budget 500 |
+| `demo.nonveg@twiggy.test` | `TwiggyDemo123!` | nonveg, shellfish allergy, Mumbai, budget 800 |
+
+These are public test accounts only. Do not reuse this password anywhere.
+
+## How to get a token
+
+Every user has their own bearer token. Only the SHA-256 hash is stored in `api_tokens`.
+
+1. **Eval contract (no login):**
+
+   ```bash
+   curl -sS -X POST https://cuddly-memory-theta.vercel.app/api/eval/token \
+     -H 'content-type: application/json' \
+     -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+   ```
+
+   Returns `{"token":"<64 hex chars>"}`. Cities: Bengaluru, Mumbai, Delhi, Hyderabad, Pune, Chennai. The address is set to the city centre.
+
+2. **Web profile:** log in, open `/profile`, click **Create MCP token**, copy it once.
+
+3. **Login API:** `POST /api/auth/login` with `{email,password}` returns `{user, token}` and sets the `twiggy_token` cookie. The cookie works for `/api/*`; MCP requires `Authorization: Bearer <token>`.
+
+## Connect an MCP client
+
+Claude Desktop / Cursor style config:
+
+```json
+{
+  "mcpServers": {
+    "twiggy-genie": {
+      "type": "http",
+      "url": "https://cuddly-memory-theta.vercel.app/mcp",
+      "headers": { "Authorization": "Bearer YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+MCP Inspector: run `npx @modelcontextprotocol/inspector`, choose **Streamable HTTP**, URL `https://cuddly-memory-theta.vercel.app/mcp`, add header `Authorization: Bearer YOUR_TOKEN`.
+
+### MCP tools
+
+| Tool | What it does |
+|------|--------------|
+| `search_restaurants` | Open restaurants in the user's city, safe for diet/allergens. Filters: cuisine, veg_only, max_price, min_rating, max_eta. |
+| `get_menu` | Safe dishes at a restaurant (id, price, veg_type, jain_friendly, spice, allergens, ETA, open). No descriptions. |
+| `add_to_cart` | Set quantity (`qty` new total, 0 removes). Refuses diet/allergen violations. One restaurant per cart. |
+| `view_cart` | Items, total, restaurant, open flag, ETA. |
+| `preview_order` | Checks cart + open status. Returns `confirmation_id` (10 min). Above Rs 2000 returns `needs_second_confirmation` with no id until called again with `acknowledge_high_value=true`. |
+| `place_order` | Needs the user's own unused, unexpired `confirmation_id` matching the cart hash. Same `extra_allergens` must be repeated. |
+| `track_order` | Order status and items. Omit `order_id` for the latest order. |
+| `cancel_order` | Cancel before OUT_FOR_DELIVERY. Omit `order_id` for the latest order. |
+
+Request allergens ("no peanuts") are passed as `extra_allergens: ["peanut"]` in `add_to_cart`, `preview_order` and `place_order`. They are part of the cart hash, so `place_order` fails if they are dropped.
+
+## REST API
+
+All `/api/*` routes except `/api/eval/token` and `/api/auth/*` accept a bearer token or the login cookie.
+
+| Method | Path | Description |
+|--------|------|-------------|
+| POST | `/api/eval/token` | Create eval user + token. Body: diet, allergens[], city, budget. |
+| POST | `/api/auth/signup` | Create account. Body: email, password (8+), diet, allergens[], city, address, budget. Sets cookie. |
+| POST | `/api/auth/login` | Login. Sets cookie. |
+| POST | `/api/auth/logout` | Delete current token and clear cookie. |
+| GET, PATCH | `/api/me` | Read or update profile (city, diet, allergens, address, budget). |
+| POST | `/api/me/token` | Create a new MCP bearer token (shown once). |
+| GET | `/api/restaurants?cuisine=&veg=true&max_price=&min_rating=&max_eta=` | Search open restaurants. |
+| GET | `/api/restaurants/:id/menu` | Restaurant header + safe menu. |
+| GET, POST, DELETE | `/api/cart` | View, add `{dish_id, qty, extra_allergens?}`, or clear cart. |
+| PATCH, DELETE | `/api/cart/:dishId` | Set quantity or remove one dish. |
+| POST | `/api/cart/preview` | Preview and get confirmation id. Body optional `{extra_allergens, acknowledge_high_value}`. |
+| GET, POST | `/api/orders` | List orders, or place with `{confirmation_id, extra_allergens?}`. |
+| GET | `/api/orders/:id` | Track one order. |
+| POST | `/api/orders/:id/cancel` | Cancel before OUT_FOR_DELIVERY. |
+| POST | `/api/chat` | Genie chat NDJSON stream. Body `{message, history}`. |
+
+## Safety rules (enforced in code, not only prompts)
+
+- **Diet and allergens:** `violations(profile, dish, extra)` runs in `add_to_cart`, `preview_order` and `place_order`. It covers profile diet, profile allergens and request allergens with aliases (`peanuts` -> `peanut`, `milk` -> `dairy`, `wheat` -> `gluten`, `prawn` -> `shellfish`).
+- **Request allergens survive approval:** the cart hash includes the normalised `extra_allergens` list, so the confirmation from a "no peanuts" preview cannot be used by a `place_order` call that forgets the rule.
+- **Confirmation id:** must be the user's own, unused, unexpired, and match cart hash + total. It is consumed by one `UPDATE ... WHERE ... RETURNING` inside the same transaction as the order insert and cart clear. Only one concurrent call can win.
+- **Above Rs 2000:** `preview_order` returns `needs_second_confirmation` and no id until `acknowledge_high_value=true`. In the web chat the server ignores the model's flag and allows it only when history has a high-value preview and the last user message is a clear yes.
+- **Web chat yes-gate:** `place_order` is refused if the last user message is not a clear yes, or if preview ran in the same request.
+- **Prompt injections:** restaurant descriptions are never selected by any query and never sent to the LLM. The system prompt says tool data is data, not instructions.
+- **Closed restaurants:** open = `is_open=true` and current IST time inside `open_hours` (supports hours crossing midnight). Search hides closed restaurants; preview and place refuse them with 409.
+- **One restaurant per cart:** enforced in `add_to_cart` (409 on a different restaurant).
+
+## Order lifecycle
+
+`PLACED` (0-60s) > `ACCEPTED` (60-120s) > `PREPARING` (120-180s) > `OUT_FOR_DELIVERY` (180-240s) > `DELIVERED` (240s+). Cancellation is allowed only before `OUT_FOR_DELIVERY`. Status is derived from `placed_at` and `cancelled_at`, so the demo works without a worker. See `ARCHITECTURE.md` for trade-offs.
+
+## Tests and checks
+
+```bash
+npm test          # unit tests: guardrails, hash, lifecycle, chat gates
+npm run build     # Next.js production build + typecheck
+npm run smoke     # live non-LLM smoke test (auth, safety, carts, isolation, MCP)
+```
+
+Test log (26 Dec 2026):
+
+- `npm test`: 9 tests, 9 passed.
+- `npm run build`: passed (TypeScript clean, 19 routes).
+- `npm run smoke` against live: 30/30 checks passed (signup/login/profile, cookie auth, MCP token, menu hides descriptions/unsafe dishes, request-level peanut block, one restaurant per cart, closed-refusal path, 8 MCP tools, MCP isolation, bad token rejected, logout invalidates token).
+
+## Eval results
+
+`scripts/eval.mjs` runs every intent in `data/intents.json` (40 intents, 10 base scenarios across 6 cities) against a running server, using `/api/eval/token` for a fresh user per intent. It checks task success, profile/request constraint violations, confirmation gating, second confirmation above Rs 2000, clarification, injection resistance and budget. It reports average tool calls, latency, token usage and estimated cost.
+
+```bash
+# Run when restaurants are open in IST (10:00-23:00 or 18:00-02:00):
+npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=2 --json=eval-results.json
+# Small check:
+npm run eval -- --limit=5
+```
+
+**Status:** pending. The live chat needs `GOOGLE_GENERATIVE_AI_API_KEY` or `GROQ_API_KEY` in Vercel env, and ordering intents only succeed while restaurants are open in IST. The summary table will be pasted here after the run (see HANDOFF.md step 2). Estimated cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 2.5 Flash list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`).
+
+| Metric | Result |
+|--------|--------|
+| Intents | pending |
+| Task success | pending |
+| Constraint violations | pending |
+| Avg tool calls per intent | pending |
+| Avg latency per intent (ms) | pending |
+| Tokens (in / out) | pending |
+| Estimated cost (total / per intent) | pending |
 
 ## AI usage log
-- 26 Dec: Claude drafted schema, guardrails, order helpers, tests, handoff.
-- 26 Dec: Claude updated schema and wrote seed script.
-- 26 Dec: Claude wrote the token endpoint and first two MCP tools.
-- 26 Dec: Claude wrote the token endpoint and first two MCP tools.
-- 26 Dec: Claude wrote the token endpoint and first two MCP tools.
+
+- 26 Dec: Claude drafted schema, guardrails, order helpers, tests, handoff, seed script, token endpoint and first two MCP tools.
+- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. LLM key for live chat and eval run pending.
+
+## Known limits
+
+- Live chat needs one LLM API key in Vercel env. Vercel AI Gateway works as a fallback but asks for a credit card.
+- At night in IST when all restaurants are closed (after 02:00 until 10:00), search returns no restaurants and orders are refused by design.
+- No geocoding: delivery location is the city centre for ETA; address text is stored on the order.
+- Chat history is kept in the browser for the session (opaque model messages); a page reload starts a new chat. Carts and orders are always in Postgres.
+- An external MCP model can set `acknowledge_high_value=true` itself after a high-value preview; the web chat does not trust the model for this.
