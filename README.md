@@ -10,7 +10,7 @@ Built for a solo hackathon: Next.js 16 + TypeScript, Neon Postgres (`pg`), MCP T
 
 | # | Feature | Status |
 |---|---------|--------|
-| M1 | Signup/login, profile (address, diet, allergens, budget), per-user isolation | **Works live.** scrypt passwords, hashed tokens, HttpOnly cookie, isolation checked in `scripts/smoke.mjs`. |
+| M1 | Signup/login, profile (address, diet, allergens, budget), per-user isolation | **Works live.** scrypt passwords, hashed tokens, HttpOnly cookie, header shows account email + Log out when signed in, isolation checked in `scripts/smoke.mjs`. |
 | M2 | Commerce API: search filters (cuisine, veg, price, rating, ETA), menus, carts, PLACED > ACCEPTED > PREPARING > OUT_FOR_DELIVERY > DELIVERED, closed restaurants refuse | **Works live.** Smoke test covers filters/menus/cart/closed refusal; order lifecycle is covered by unit tests and place/track/cancel endpoints. |
 | M3 | MCP in Inspector / Claude Desktop / Cursor | **Works live.** All 8 tools with typed input/output schemas verified by smoke test. |
 | M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Live on Groq** (`openai/gpt-oss-120b`). Verified 26 Dec: streaming text and a live `search_restaurants` tool call. Ordering flow needs open restaurant hours (IST). |
@@ -150,8 +150,8 @@ npm run smoke     # live non-LLM smoke test (auth, safety, carts, isolation, MCP
 
 Test log (26 Dec 2026):
 
-- `npm test`: 9 tests, 9 passed.
-- `npm run build`: passed (TypeScript clean, 19 routes).
+- `npm test`: 13 tests, 13 passed (adds open-hours boundaries, cart hash order/duplicate cases, unknown-diet refusal, yes-gate edge cases).
+- `npm run build`: passed (TypeScript clean, 20 routes).
 - `npm run smoke` against live: 30/30 checks passed (signup/login/profile, cookie auth, MCP token, menu hides descriptions/unsafe dishes, request-level peanut block, one restaurant per cart, closed-refusal path, 8 MCP tools, MCP isolation, bad token rejected, logout invalidates token).
 
 ## Eval results
@@ -180,7 +180,7 @@ npm run eval -- --limit=5
 ## AI usage log
 
 - 26 Dec: Claude drafted schema, guardrails, order helpers, tests, handoff, seed script, token endpoint and first two MCP tools.
-- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. Groq key added to Vercel; Groq default model changed to `openai/gpt-oss-120b` after llama-3.3 shutdown; live chat streaming + tool call verified. Full eval run pending open hours.
+- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. Groq key added to Vercel; Groq default model changed to `openai/gpt-oss-120b` after llama-3.3 shutdown; live chat streaming + tool call verified. Full eval run pending open hours. Header nav shows the signed-in email and Log out; home page has a 4-step "How it works" row; unit tests expanded to 13.
 
 ## Known limits
 

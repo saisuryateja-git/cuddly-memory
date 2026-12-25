@@ -1,5 +1,12 @@
 import Link from "next/link";
 
+const STEPS = [
+  { title: "Say what you want", text: "Type in Genie chat, or ask Claude Desktop, Cursor or any MCP client." },
+  { title: "Genie checks in code", text: "Diet, allergies and open hours are checked by the server, not only the prompt." },
+  { title: "Preview, then say yes", text: "You see items, total, address and ETA. The order waits for your clear yes." },
+  { title: "Track or cancel", text: "Follow the order status, or cancel it before it leaves the restaurant." },
+];
+
 export default function Home() {
   return (
     <>
@@ -17,6 +24,15 @@ export default function Home() {
         <div className="generic-suggestions" style={{ justifyContent: "center" }}>
           <Link href="/login" className="chip">Already have an account? Log in</Link>
         </div>
+      </section>
+      <section className="steps" aria-label="How it works">
+        {STEPS.map((s, i) => (
+          <div className="card step" key={s.title}>
+            <span className="step-n">{i + 1}</span>
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+          </div>
+        ))}
       </section>
       <section className="features">
         <div className="card">

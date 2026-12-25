@@ -19,6 +19,8 @@ a:hover { text-decoration: underline; }
 .site-header nav { display: flex; align-items: center; gap: 18px; font-size: 15px; }
 .pill { background: var(--green); color: #fff; padding: 8px 14px; border-radius: 999px; font-weight: 600; }
 .pill:hover { background: var(--green-dark); text-decoration: none; }
+.nav-user { color: var(--muted); font-size: 14px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btn.small { padding: 8px 12px; font-size: 13px; border-radius: 999px; }
 main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
 h1 { font-size: 34px; line-height: 1.15; margin: 0 0 12px; }
 h2 { font-size: 22px; margin: 0 0 10px; }
@@ -37,8 +39,13 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; c
 .hero { padding: 44px 0 30px; text-align: center; }
 .hero p { font-size: 18px; max-width: 650px; margin: 0 auto 22px; }
 .hero-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 28px; }
+.features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
 .features h3 { margin: 0 0 8px; font-size: 17px; }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 8px; }
+.steps .step { padding: 18px; }
+.steps h3 { margin: 8px 0 4px; font-size: 15px; }
+.steps p { margin: 0; font-size: 13px; line-height: 1.5; }
+.step-n { display: inline-flex; width: 26px; height: 26px; border-radius: 50%; align-items: center; justify-content: center; background: var(--green); color: #fff; font-size: 13px; font-weight: 700; }
 .narrow { max-width: 520px; margin: 20px auto; }
 .auth-links { margin-top: 14px; font-size: 14px; }
 .generic-suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
@@ -72,6 +79,7 @@ label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; c
   .chat-layout { grid-template-columns: 1fr; }
   .chat-box { height: 70vh; }
   .features { grid-template-columns: 1fr; }
+  .steps { grid-template-columns: repeat(2, 1fr); }
   .site-header { padding: 12px 16px; }
   .site-header nav { gap: 12px; font-size: 14px; }
 }

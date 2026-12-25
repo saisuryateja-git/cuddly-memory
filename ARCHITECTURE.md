@@ -66,6 +66,7 @@ No schema change was needed for the remaining features: order details live in th
 
 - **Location:** no geocoding service. Signup and eval users use the average lat/lng of restaurants in their city as the delivery point; ETA = prep + haversine distance at 20 km/h. Address text is used for orders.
 - **One restaurant per cart:** simpler hash and order snapshot, matches real delivery apps. Removing an item uses `qty: 0`; the REST API has `DELETE /api/cart` to clear.
+- **Eval token endpoint:** `/api/eval/token` is open by design so the eval script can create a fresh limited user. Such users have no email/password, cannot use cookie login, and every query still filters by their own user id. Rate limiting is not implemented.
 - **Derived order status:** 60 seconds per step is demo-friendly, not realistic. A production app would use restaurant webhooks and stored status transitions.
 - **Stateless MCP:** every `/mcp` request creates a server instance; auth is per request. This suits Vercel serverless and avoids session storage.
 - **External MCP high-value ack:** documented above; the web chat does not trust the model's ack flag.
@@ -79,5 +80,5 @@ No schema change was needed for the remaining features: order details live in th
 - `lib/auth.ts` passwords, tokens, cookies, signup/login/profile.
 - `lib/commerce.ts` search, menu, cart, preview, place, track, cancel.
 - `lib/chat-rules.ts` pure chat gates and system prompt.
-- `app/api/*` REST and chat routes. `app/mcp/route.ts` MCP server. `app/*/page.tsx` UI.
+- `app/api/*` REST and chat routes. `app/mcp/route.ts` MCP server. `app/*/page.tsx` UI. `app/nav.tsx` client header that shows Log in / Sign up or the account email + Log out from `/api/me`.
 - `scripts/eval.mjs` 40-intent eval. `scripts/smoke.mjs` live non-LLM smoke test.

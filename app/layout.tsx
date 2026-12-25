@@ -1,5 +1,6 @@
 import "./globals.css";
 import Link from "next/link";
+import Nav from "./nav.tsx";
 
 export const metadata = {
   title: "Twiggy Genie",
@@ -12,12 +13,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <header className="site-header">
           <Link href="/" className="brand">Twiggy Genie</Link>
-          <nav>
-            <Link href="/chat">Chat</Link>
-            <Link href="/profile">Profile</Link>
-            <Link href="/login">Log in</Link>
-            <Link href="/signup" className="pill">Sign up</Link>
-          </nav>
+          <Nav />
         </header>
         <main>{children}</main>
       </body>
