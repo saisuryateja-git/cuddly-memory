@@ -23,3 +23,4 @@ an external MCP model could set it itself: document this trade-off).
 Update: dataset in data/, schema matches it, seed script added. veg_type 'egg' => isEgg; also refuse is_open=false.
 Status: /api/eval/token live; /mcp has search_restaurants, get_menu. Next: cart, preview, place, track, cancel.
 Status: /api/eval/token live; /mcp has search_restaurants, get_menu. Next: cart, preview, place, track, cancel.
+Status: /api/eval/token live; /mcp has search_restaurants, get_menu. Next: cart, preview, place, track, cancel.
