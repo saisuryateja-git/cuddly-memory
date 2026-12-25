@@ -165,7 +165,7 @@ npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=2 --
 npm run eval -- --limit=5
 ```
 
-**Status:** pending. The live chat needs `GOOGLE_GENERATIVE_AI_API_KEY` or `GROQ_API_KEY` in Vercel env, and ordering intents only succeed while restaurants are open in IST. The summary table will be pasted here after the run (see HANDOFF.md step 2). Estimated cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 2.5 Flash list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`).
+**Status:** pending run. The LLM key is set (`GROQ_API_KEY`, model `openai/gpt-oss-120b`) and live chat is verified. Ordering intents only succeed while restaurants are open in IST, so the full run waits for open hours. The summary table will be pasted here after the run (see HANDOFF.md). Estimated cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 2.5 Flash list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`).
 
 | Metric | Result |
 |--------|--------|
@@ -180,11 +180,11 @@ npm run eval -- --limit=5
 ## AI usage log
 
 - 26 Dec: Claude drafted schema, guardrails, order helpers, tests, handoff, seed script, token endpoint and first two MCP tools.
-- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. LLM key for live chat and eval run pending.
+- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. Groq key added to Vercel; Groq default model changed to `openai/gpt-oss-120b` after llama-3.3 shutdown; live chat streaming + tool call verified. Full eval run pending open hours.
 
 ## Known limits
 
-- Live chat needs one LLM API key in Vercel env. Vercel AI Gateway works as a fallback but asks for a credit card.
+- Live chat uses Groq (`openai/gpt-oss-120b`) via `GROQ_API_KEY` in Vercel env. Vercel AI Gateway works as a fallback but asks for a credit card.
 - At night in IST when all restaurants are closed (after 02:00 until 10:00), search returns no restaurants and orders are refused by design.
 - No geocoding: delivery location is the city centre for ETA; address text is stored on the order.
 - Chat history is kept in the browser for the session (opaque model messages); a page reload starts a new chat. Carts and orders are always in Postgres.
