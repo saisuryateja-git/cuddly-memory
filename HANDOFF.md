@@ -20,3 +20,4 @@ Consume confirmation in the order transaction: UPDATE confirmations SET used_at=
 AND cart_hash=$3 AND used_at IS NULL AND expires_at>now() RETURNING *;
 Above Rs 2000, preview gives no id until acknowledge_high_value=true (chat server sets it after a second yes;
 an external MCP model could set it itself: document this trade-off).
+Update: dataset in data/, schema matches it, seed script added. veg_type 'egg' => isEgg; also refuse is_open=false.
