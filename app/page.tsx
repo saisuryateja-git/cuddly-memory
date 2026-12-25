@@ -1,3 +1,37 @@
+import Link from "next/link";
+
 export default function Home() {
-  return <h1>Twiggy Genie is live</h1>;
+  return (
+    <>
+      <section className="hero">
+        <h1>Order food by talking to any AI assistant</h1>
+        <p>
+          Twiggy Genie is an MCP server for food ordering. Connect Claude Desktop, Cursor or the
+          MCP Inspector, or use the built-in Genie chat. It checks your diet, allergies and budget
+          in code, shows a preview, and waits for your yes before placing an order.
+        </p>
+        <div className="hero-actions">
+          <Link href="/signup" className="btn">Create account</Link>
+          <Link href="/chat" className="btn secondary">Open Genie chat</Link>
+        </div>
+        <div className="generic-suggestions" style={{ justifyContent: "center" }}>
+          <Link href="/login" className="chip">Already have an account? Log in</Link>
+        </div>
+      </section>
+      <section className="features">
+        <div className="card">
+          <h3>8 MCP tools</h3>
+          <p>Search, menu, cart, preview, place, track and cancel. Typed input and output schemas, bearer token per user.</p>
+        </div>
+        <div className="card">
+          <h3>Safety in code</h3>
+          <p>Allergens and diet are checked in add, preview and place. Confirmation ids are single use and tied to the exact cart.</p>
+        </div>
+        <div className="card">
+          <h3>Live cart chat</h3>
+          <p>Genie streams replies, shows every tool call, updates the cart panel, and asks one question when your request is unclear.</p>
+        </div>
+      </section>
+    </>
+  );
 }
