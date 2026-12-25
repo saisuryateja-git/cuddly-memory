@@ -3,7 +3,19 @@
   "type": "module",
   "scripts": {
     "seed": "node --env-file=.env.local db/seed.mjs",
-    "test": "node --experimental-strip-types --test test/*.test.ts"
+    "test": "node --experimental-strip-types --test test/*.test.ts",
+    "dev": "next dev",
+    "build": "next build"
   },
-  "dependencies": { "pg": "^8.13.0" }
+  "dependencies": {
+    "next": "^16.5.3",
+    "pg": "^8.13.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "typescript": "^5.9.3"
+  }
 }
