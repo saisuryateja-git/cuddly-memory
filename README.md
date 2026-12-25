@@ -13,9 +13,9 @@ Built for a solo hackathon: Next.js 16 + TypeScript, Neon Postgres (`pg`), MCP T
 | M1 | Signup/login, profile (address, diet, allergens, budget), per-user isolation | **Works live.** scrypt passwords, hashed tokens, HttpOnly cookie, isolation checked in `scripts/smoke.mjs`. |
 | M2 | Commerce API: search filters (cuisine, veg, price, rating, ETA), menus, carts, PLACED > ACCEPTED > PREPARING > OUT_FOR_DELIVERY > DELIVERED, closed restaurants refuse | **Works live.** Smoke test covers filters/menus/cart/closed refusal; order lifecycle is covered by unit tests and place/track/cancel endpoints. |
 | M3 | MCP in Inspector / Claude Desktop / Cursor | **Works live.** All 8 tools with typed input/output schemas verified by smoke test. |
-| M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Code and deployment done. Needs one LLM key in Vercel env** (see Environment). Without a key the route returns a clear error event. |
+| M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Live on Groq** (`openai/gpt-oss-120b`). Verified 26 Dec: streaming text and a live `search_restaurants` tool call. Ordering flow needs open restaurant hours (IST). |
 | M5 | Safety in code: allergens, diet, second confirmation above Rs 2000, ignore injected restaurant text | **Works live.** Smoke test blocks unsafe dishes, request-level "no peanuts", description leaks and cross-user data. |
-| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | Script ready (`scripts/eval.mjs`, 40 intents). Results are added after the LLM key is set and restaurants are open in IST. |
+| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | Script ready (`scripts/eval.mjs`, 40 intents). Live chat key is set. Results are added after a run during open restaurant hours in IST (10:00-23:00 or 18:00-02:00). |
 
 ## Setup (local)
 

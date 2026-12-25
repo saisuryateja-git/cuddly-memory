@@ -3,7 +3,7 @@ Due Sun 27 Dec 2026, 11:59 PM IST. Solo. Explain every change to the owner (AI c
 Stack: Next.js 16 (TS), Vercel, Neon Postgres (pg), MCP TypeScript SDK v1, zod, AI SDK 7 + Gemini/Groq.
 Live: https://cuddly-memory-theta.vercel.app
 
-## Status (26 Dec 02:00 IST)
+## Status (26 Dec 02:25 IST)
 DONE and pushed:
 - Schema + 120 restaurants + 3000 dishes seeded in Neon (do NOT run `npm run seed` on live: it drops tables).
 - Guardrails in `lib/guardrails.ts`: diet, profile allergens, request allergens (`extra_allergens`) with aliases ("peanuts" -> "peanut"), high-value limit 2000.
@@ -17,13 +17,16 @@ DONE and pushed:
 - Demo accounts live: demo.veg@twiggy.test / demo.nonveg@twiggy.test, password `TwiggyDemo123!` (test only).
 - README.md and ARCHITECTURE.md written.
 
+DONE (26 Dec 02:25 IST):
+- Live LLM key is set in Vercel (`GROQ_API_KEY`). Groq shut down `llama-3.3-70b-versatile` on 16 Aug 2026, so the Groq default is now `openai/gpt-oss-120b` (commit 73f6117).
+- Live chat verified with curl: streaming text works, and a tool call (`search_restaurants`) ran and returned a result. Closed-hours result was empty list, as expected at 02:15 IST.
+
 OPEN / NEXT:
-1. Live chat needs ONE LLM key in Vercel env (Production): `GOOGLE_GENERATIVE_AI_API_KEY` or `GROQ_API_KEY`. Vercel AI Gateway is the fallback but asks for a credit card. After adding, redeploy (push or Vercel Redeploy).
-2. Run eval when restaurants are open in IST (10:00-23:00 or 18:00-02:00):
+1. Run eval when restaurants are open in IST (10:00-23:00 or 18:00-02:00):
    `npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=2 --json=eval-results.json`
    Then paste the SUMMARY into README "Eval results".
-3. Check live UI: /signup -> /chat with demo account, preview + yes, track + cancel, /profile MCP token.
-4. Optional: run a full order lifecycle smoke during open hours (place, track, cancel) since smoke at 02:00 only saw the closed-refusal path.
+2. Check live UI: /signup -> /chat with demo account, preview + yes, track + cancel, /profile MCP token.
+3. Optional: run a full order lifecycle smoke during open hours (place, track, cancel) since smoke at 02:00 only saw the closed-refusal path.
 
 ## Safety contract (enforced in code)
 - Every cart line is checked with `violations(user, dish, extra)` in add_to_cart, preview_order and place_order.
