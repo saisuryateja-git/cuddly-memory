@@ -202,7 +202,7 @@ A first run with `--concurrency=2` hit the free-tier per-minute limit on 16 inte
 
 ## Known limits
 
-- Live chat uses Gemini `gemini-3.5-flash-lite` via `GOOGLE_GENERATIVE_AI_API_KEY` in Vercel env (Groq `openai/gpt-oss-120b` is the fallback when the Gemini key is absent). The Gemini free tier has a low per-minute limit: a burst of eval calls can return an empty reply with `The model failed` (1 of 40 intents). Normal demo chat works. The Groq free tier caps at 10 requests/min, 100 requests/day and 200K tokens/day, too small for the eval. Vercel AI Gateway works as a fallback but asks for a credit card.
+- Live chat uses Gemini `gemini-3.5-flash-lite` via `GOOGLE_GENERATIVE_AI_API_KEY` in Vercel env (Groq `openai/gpt-oss-120b` is the fallback when the Gemini key is absent). The Gemini free tier has a low per-minute limit and a cap of 500 requests/day. One chat turn with tool calls uses several requests. The 40-intent eval on 26 Dec used up the daily cap, so until it resets (about 13:35 IST on 27 Dec) live chat returns an empty reply with `The model failed`. After the prompt update in commit 5f4af3a, the eval rerun is pending that reset. The Groq free tier caps at 10 requests/min, 100 requests/day and 200K tokens/day, too small for the eval. Vercel AI Gateway works as a fallback but asks for a credit card.
 - At night in IST when all restaurants are closed (after 02:00 until 10:00), search returns no restaurants and orders are refused by design.
 - No geocoding: delivery location is the city centre for ETA; address text is stored on the order.
 - Chat history is kept in the browser for the session (opaque model messages); a page reload starts a new chat. Carts and orders are always in Postgres.
