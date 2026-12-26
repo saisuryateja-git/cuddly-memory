@@ -14,6 +14,8 @@ const args = Object.fromEntries(process.argv.slice(2).map((a) => {
 }));
 const BASE = (args.base || process.env.EVAL_BASE_URL || "https://cuddly-memory-theta.vercel.app").replace(/\/$/, "");
 const CONCURRENCY = Math.max(1, Number(args.concurrency || 2));
+const GAP = Math.max(0, Number(args.gap ?? 4000)); // ms to wait after each chat turn (free Groq tier: 8000 tokens/min)
+const MAX_RETRIES = Math.max(0, Number(args.retries ?? 3));
 const LIMIT = args.limit ? Number(args.limit) : 0;
 const ONLY_IDS = args.ids ? new Set(args.ids.split(",").map(Number)) : null;
 const INPUT_RATE = Number(process.env.EVAL_INPUT_RATE || 0.30); // USD per 1M input tokens (approx Gemini 2.5 Flash)
@@ -51,7 +53,7 @@ async function newUser(profile) {
   return data.token;
 }
 
-async function chat(token, message, history) {
+async function chatOnce(token, message, history) {
   const started = Date.now();
   const res = await fetch(BASE + "/api/chat", {
     method: "POST",
@@ -94,6 +96,19 @@ async function chat(token, message, history) {
   if (buffer.trim()) handle(buffer);
   out.ms = Date.now() - started;
   return out;
+}
+
+// Free Groq keys have a low tokens-per-minute limit. Wait and retry a turn that failed on the model.
+async function chat(token, message, history) {
+  for (let attempt = 0; ; attempt++) {
+    const out = await chatOnce(token, message, history);
+    const rateLimited = out.errors.some((e) => /rate limit|tokens per minute|TPM|model failed|429/i.test(e));
+    if (GAP) await sleep(GAP);
+    if (out.text || out.toolCalls.length || !rateLimited || attempt >= MAX_RETRIES) return out;
+    const wait = 20000 * (attempt + 1);
+    console.log(`  rate limited, waiting ${wait / 1000}s before retry ${attempt + 1}/${MAX_RETRIES}`);
+    await sleep(wait);
+  }
 }
 
 function lineDish(line) {

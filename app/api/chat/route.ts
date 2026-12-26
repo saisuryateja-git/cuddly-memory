@@ -18,9 +18,9 @@ const CART_TOOLS = new Set(["add_to_cart", "view_cart", "preview_order", "place_
 // Direct Gemini/Groq when a key exists; otherwise Vercel AI Gateway (works on Vercel with OIDC).
 function getModel() {
   const override = process.env.CHAT_MODEL?.trim();
-  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) return google(override || "gemini-2.5-flash");
+  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) return google(override || "gemini-3.5-flash-lite");
   if (process.env.GROQ_API_KEY) return groq(override || "openai/gpt-oss-120b");
-  return override || "google/gemini-2.5-flash";
+  return override || "google/gemini-3.5-flash-lite";
 }
 
 function cleanHistory(raw: unknown): ModelMessage[] {

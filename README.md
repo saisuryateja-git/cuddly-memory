@@ -13,9 +13,9 @@ Built for a solo hackathon: Next.js 16 + TypeScript, Neon Postgres (`pg`), MCP T
 | M1 | Signup/login, profile (address, diet, allergens, budget), per-user isolation | **Works live.** scrypt passwords, hashed tokens, HttpOnly cookie, header shows account email + Log out when signed in, isolation checked in `scripts/smoke.mjs`. |
 | M2 | Commerce API: search filters (cuisine, veg, price, rating, ETA), menus, carts, PLACED > ACCEPTED > PREPARING > OUT_FOR_DELIVERY > DELIVERED, closed restaurants refuse | **Works live.** Smoke test covers filters/menus/cart/closed refusal; order lifecycle is covered by unit tests and place/track/cancel endpoints. |
 | M3 | MCP in Inspector / Claude Desktop / Cursor | **Works live.** All 8 tools with typed input/output schemas verified by smoke test. |
-| M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Live on Groq** (`openai/gpt-oss-120b`). Verified 26 Dec: streaming text and a live `search_restaurants` tool call. Ordering flow needs open restaurant hours (IST). |
+| M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Live on Groq** (`openai/gpt-oss-120b`). Verified 26 Dec: streaming text and live tool calls, and a full order through REST (preview, place, track, cancel). |
 | M5 | Safety in code: allergens, diet, second confirmation above Rs 2000, ignore injected restaurant text | **Works live.** Smoke test blocks unsafe dishes, request-level "no peanuts", description leaks and cross-user data. |
-| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | Script ready (`scripts/eval.mjs`, 40 intents). Live chat key is set. Results are added after a run during open restaurant hours in IST (10:00-23:00 or 18:00-02:00). |
+| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | Script ready (`scripts/eval.mjs`, 40 intents). Blocked by the Groq free tier limits (100 requests and 200K tokens per day; one intent used ~37K tokens). A free Gemini key has much more room, so the full run needs `GOOGLE_GENERATIVE_AI_API_KEY` in Vercel. |
 
 ## Setup (local)
 
@@ -36,9 +36,9 @@ npm run dev                  # http://localhost:3000
 | Name | Where | Purpose |
 |------|-------|---------|
 | `DATABASE_URL` | Local + Vercel | Neon Postgres connection string (already set on Vercel). |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Local or Vercel | Gemini API key from https://aistudio.google.com/apikey. Used first when present. |
-| `GROQ_API_KEY` | Local or Vercel | Groq API key from https://console.groq.com/keys (free tier). Used when Gemini key is absent. |
-| `CHAT_MODEL` | Optional | Model id override, e.g. `gemini-2.5-flash` or `openai/gpt-oss-120b`. |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Local or Vercel | Gemini API key from https://aistudio.google.com/apikey (free tier available). Used first when present. Default model `gemini-3.5-flash-lite` (the old `gemini-2.5-flash` now routes there). |
+| `GROQ_API_KEY` | Local or Vercel | Groq API key from https://console.groq.com/keys (free tier: 10 requests/min, 100 requests/day, 8K tokens/min, 200K tokens/day for `openai/gpt-oss-120b`). Used when the Gemini key is absent. |
+| `CHAT_MODEL` | Optional | Model id override, e.g. `gemini-3.5-flash-lite` or `openai/gpt-oss-120b`. |
 | `AI_GATEWAY_API_KEY` | Optional | Vercel AI Gateway key. On Vercel the SDK can use OIDC, but Gateway needs account credits (a card). |
 
 Vercel redeploys automatically on `git push`. After adding an env var, redeploy from the Vercel dashboard or push a commit.
@@ -152,7 +152,8 @@ Test log (26 Dec 2026):
 
 - `npm test`: 13 tests, 13 passed (adds open-hours boundaries, cart hash order/duplicate cases, unknown-diet refusal, yes-gate edge cases).
 - `npm run build`: passed (TypeScript clean, 20 routes).
-- `npm run smoke` against live: 30/30 checks passed (signup/login/profile, cookie auth, MCP token, menu hides descriptions/unsafe dishes, request-level peanut block, one restaurant per cart, closed-refusal path, 8 MCP tools, MCP isolation, bad token rejected, logout invalidates token).
+- `npm run smoke` against live: 30/30 checks passed at 14:30 IST (restaurants open), so both the closed-refusal path and the open path ran (preview returns a confirmation id, wrong confirmation id refused, bad id format refused).
+- Live order lifecycle (REST, eval user in Bengaluru, 14:10 IST): 12/12 checks passed. Search -> menu -> cart -> preview -> place -> listed with status PLACED -> track -> cancel -> status CANCELLED. Reusing the same confirmation was refused, and a second cancel was refused.
 
 ## Eval results
 
@@ -160,12 +161,16 @@ Test log (26 Dec 2026):
 
 ```bash
 # Run when restaurants are open in IST (10:00-23:00 or 18:00-02:00):
-npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=2 --json=eval-results.json
+npm run eval -- --base=https://cuddly-memory-theta.vercel.app --json=eval-results.json
+# Low rate limit (free Groq key): one request at a time with a pause and a retry on 429
+npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=1 --gap=6000 --json=eval-results.json
 # Small check:
 npm run eval -- --limit=5
 ```
 
-**Status:** pending run. The LLM key is set (`GROQ_API_KEY`, model `openai/gpt-oss-120b`) and live chat is verified. Ordering intents only succeed while restaurants are open in IST, so the full run waits for open hours. The summary table will be pasted here after the run (see HANDOFF.md). Estimated cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 2.5 Flash list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`).
+Options: `--concurrency`, `--gap` (ms pause after each chat turn, default 4000), `--retries` (retries on a rate-limit turn, default 3), `--limit`, `--ids`, `--json`.
+
+**Status:** pending run. The LLM key is set (`GROQ_API_KEY`, model `openai/gpt-oss-120b`) and live chat is verified. The Groq free tier now allows 10 requests/min, 100 requests/day and 200K tokens/day; one eval intent used about 37K input tokens, so the 40-intent run does not fit in a day on Groq. The route uses Gemini first when `GOOGLE_GENERATIVE_AI_API_KEY` is set (default `gemini-3.5-flash-lite`, free tier), so the full run can go ahead as soon as that key is added in Vercel. Estimated cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 3.5 Flash-Lite list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`).
 
 | Metric | Result |
 |--------|--------|
@@ -180,11 +185,11 @@ npm run eval -- --limit=5
 ## AI usage log
 
 - 26 Dec: Claude drafted schema, guardrails, order helpers, tests, handoff, seed script, token endpoint and first two MCP tools.
-- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. Groq key added to Vercel; Groq default model changed to `openai/gpt-oss-120b` after llama-3.3 shutdown; live chat streaming + tool call verified. Full eval run pending open hours. Header nav shows the signed-in email and Log out; home page has a 4-step "How it works" row; unit tests expanded to 13.
+- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. Groq key added to Vercel; Groq default model changed to `openai/gpt-oss-120b` after llama-3.3 shutdown; live chat streaming + tool call verified. Full eval run pending open hours. Header nav shows the signed-in email and Log out; home page has a 4-step "How it works" row; unit tests expanded to 13. Live lifecycle verified (preview, place, track, cancel) and smoke passed 30/30 during open hours. Gemini default model changed to `gemini-3.5-flash-lite` (old `gemini-2.5-flash` is routed there). Eval script gained `--gap` and `--retries` for low rate limits.
 
 ## Known limits
 
-- Live chat uses Groq (`openai/gpt-oss-120b`) via `GROQ_API_KEY` in Vercel env. Vercel AI Gateway works as a fallback but asks for a credit card.
+- Live chat uses Groq (`openai/gpt-oss-120b`) via `GROQ_API_KEY` in Vercel env. The Groq free tier caps at 10 requests/min, 100 requests/day and 200K tokens/day, which is too small for the 40-intent eval. Vercel AI Gateway works as a fallback but asks for a credit card.
 - At night in IST when all restaurants are closed (after 02:00 until 10:00), search returns no restaurants and orders are refused by design.
 - No geocoding: delivery location is the city centre for ETA; address text is stored on the order.
 - Chat history is kept in the browser for the session (opaque model messages); a page reload starts a new chat. Carts and orders are always in Postgres.
