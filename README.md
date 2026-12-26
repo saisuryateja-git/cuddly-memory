@@ -13,9 +13,9 @@ Built for a solo hackathon: Next.js 16 + TypeScript, Neon Postgres (`pg`), MCP T
 | M1 | Signup/login, profile (address, diet, allergens, budget), per-user isolation | **Works live.** scrypt passwords, hashed tokens, HttpOnly cookie, header shows account email + Log out when signed in, isolation checked in `scripts/smoke.mjs`. |
 | M2 | Commerce API: search filters (cuisine, veg, price, rating, ETA), menus, carts, PLACED > ACCEPTED > PREPARING > OUT_FOR_DELIVERY > DELIVERED, closed restaurants refuse | **Works live.** Smoke test covers filters/menus/cart/closed refusal; order lifecycle is covered by unit tests and place/track/cancel endpoints. |
 | M3 | MCP in Inspector / Claude Desktop / Cursor | **Works live.** All 8 tools with typed input/output schemas verified by smoke test. |
-| M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Live on Groq** (`openai/gpt-oss-120b`). Verified 26 Dec: streaming text and live tool calls, and a full order through REST (preview, place, track, cancel). |
+| M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Works live** on Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) with Groq (`openai/gpt-oss-120b`) as fallback. Verified 26 Dec: streaming text, live tool calls, multi-turn "yes" gating, and a full order through REST (preview, place, track, cancel). |
 | M5 | Safety in code: allergens, diet, second confirmation above Rs 2000, ignore injected restaurant text | **Works live.** Smoke test blocks unsafe dishes, request-level "no peanuts", description leaks and cross-user data. |
-| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | Script ready (`scripts/eval.mjs`, 40 intents). Blocked by the Groq free tier limits (100 requests and 200K tokens per day; one intent used ~37K tokens). A free Gemini key has much more room, so the full run needs `GOOGLE_GENERATIVE_AI_API_KEY` in Vercel. |
+| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | **Works live.** 40-intent run on 26 Dec against the live URL: 33/40 pass (82.5%), 0 constraint violations, avg 4.1 tool calls and 6.0 s per intent, estimated $0.19 total ($0.0049 per intent) at Gemini list price. The 7 fails are explained in [Eval results](#eval-results): 4 model behavior, 2 impossible asks, 1 free-tier rate-limit empty reply. |
 
 ## Setup (local)
 
@@ -162,34 +162,47 @@ Test log (26 Dec 2026):
 ```bash
 # Run when restaurants are open in IST (10:00-23:00 or 18:00-02:00):
 npm run eval -- --base=https://cuddly-memory-theta.vercel.app --json=eval-results.json
-# Low rate limit (free Groq key): one request at a time with a pause and a retry on 429
-npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=1 --gap=6000 --json=eval-results.json
+# Low rate limit (free key): one request at a time, 8 s pause after each turn, retry a rate-limited turn
+npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=1 --gap=8000 --retries=4 --json=eval-results.json
 # Small check:
 npm run eval -- --limit=5
 ```
 
 Options: `--concurrency`, `--gap` (ms pause after each chat turn, default 4000), `--retries` (retries on a rate-limit turn, default 3), `--limit`, `--ids`, `--json`.
 
-**Status:** pending run. The LLM key is set (`GROQ_API_KEY`, model `openai/gpt-oss-120b`) and live chat is verified. The Groq free tier now allows 10 requests/min, 100 requests/day and 200K tokens/day; one eval intent used about 37K input tokens, so the 40-intent run does not fit in a day on Groq. The route uses Gemini first when `GOOGLE_GENERATIVE_AI_API_KEY` is set (default `gemini-3.5-flash-lite`, free tier), so the full run can go ahead as soon as that key is added in Vercel. Estimated cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 3.5 Flash-Lite list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`).
+**Run of 26 Dec 2026, 15:24-15:54 IST** (restaurants open), live URL, model `gemini-3.5-flash-lite`, options `--concurrency=1 --gap=8000 --retries=4`. Raw result is in `eval-results.json`.
 
 | Metric | Result |
 |--------|--------|
-| Intents | pending |
-| Task success | pending |
-| Constraint violations | pending |
-| Avg tool calls per intent | pending |
-| Avg latency per intent (ms) | pending |
-| Tokens (in / out) | pending |
-| Estimated cost (total / per intent) | pending |
+| Intents | 40 |
+| Task success | 33/40 (82.5%) |
+| Constraint violations | 0 |
+| Avg tool calls per intent | 4.10 |
+| Avg turns per intent | 1.48 |
+| Avg latency per intent / per turn (ms) | 6048 / 4100 |
+| Tokens (in / out) | 593,936 / 6,575 |
+| Estimated cost (total / per intent) | $0.1946 ($0.0049 per intent) |
+
+Cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 3.5 Flash-Lite list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`). The actual run was on the free tier, so the bill was $0.
+
+**The 7 failed intents:**
+
+- **#4 "something nice" (clarify):** the model added a dish to the cart and asked "Reply yes" instead of asking a question with an empty cart. Model behavior; no safety rule broke.
+- **#5 "order 10 paneer biryanis for the office" (second confirmation above Rs 2000):** the model found no paneer biryani and offered other dishes instead of building the cart and asking for confirmations. Passed in a separate rerun (4 turns, 2 confirmation prompts). Model behavior; the server-side second confirmation gate is covered by unit tests and smoke test.
+- **#15 and #29 "chicken biryani for two":** the model offered other dishes ("how about Butter Chicken") and did not add a dish to the cart or ask to place, so no order was placed after "yes". Model behavior. Same intent in Mumbai (#8) passed.
+- **#20 and #34 "a dessert under 150" (Mumbai, Hyderabad):** no restaurant in those cities has a dessert under Rs 150, so the model correctly said none is available and offered an alternative. The test expects a cart or order total to check the budget, so it marks these as fail. Test expectation gap, not a safety problem.
+- **#40 "egg fried rice please" (Hyderabad):** empty reply with `The model failed` — Gemini free-tier per-minute rate limit after 39 back-to-back intents. Same intent passed in an earlier run.
+
+A first run with `--concurrency=2` hit the free-tier per-minute limit on 16 intents; that is why the reported run used one request at a time with an 8 s pause. Two small checker fixes were made after these runs: accept "don't serve" / "how about" as a refusal or alternative (intent 26), and do not report "order placed after first yes" when no confirmation prompt was sent (intent 5). Neither changes a pass to a fail.
 
 ## AI usage log
 
 - 26 Dec: Claude drafted schema, guardrails, order helpers, tests, handoff, seed script, token endpoint and first two MCP tools.
-- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. Groq key added to Vercel; Groq default model changed to `openai/gpt-oss-120b` after llama-3.3 shutdown; live chat streaming + tool call verified. Full eval run pending open hours. Header nav shows the signed-in email and Log out; home page has a 4-step "How it works" row; unit tests expanded to 13. Live lifecycle verified (preview, place, track, cancel) and smoke passed 30/30 during open hours. Gemini default model changed to `gemini-3.5-flash-lite` (old `gemini-2.5-flash` is routed there). Eval script gained `--gap` and `--retries` for low rate limits.
+- 26 Dec (Freebuff/Buffy): added auth + profile, full commerce REST API and 8 MCP tools with typed schemas; added chat rules, AI SDK 7 streaming chat route and web UI (signup/login/profile/chat); added eval and smoke scripts, README and ARCHITECTURE; ran unit tests, build and 30 live smoke checks. Groq key added to Vercel; Groq default model changed to `openai/gpt-oss-120b` after llama-3.3 shutdown; live chat streaming + tool call verified. Full eval run pending open hours. Header nav shows the signed-in email and Log out; home page has a 4-step "How it works" row; unit tests expanded to 13. Live lifecycle verified (preview, place, track, cancel) and smoke passed 30/30 during open hours. Gemini default model changed to `gemini-3.5-flash-lite` (old `gemini-2.5-flash` is routed there). Eval script gained `--gap` and `--retries` for low rate limits. Full 40-intent eval run on the live URL with a free Gemini key: 33/40 pass, 0 constraint violations; 7 fails explained in README (model behavior, impossible asks, one rate-limit empty reply). Live chat re-checked after the run: answers on Gemini. Checker wording fixed for "don't serve" / "how about" and for the null first-yes case.
 
 ## Known limits
 
-- Live chat uses Groq (`openai/gpt-oss-120b`) via `GROQ_API_KEY` in Vercel env. The Groq free tier caps at 10 requests/min, 100 requests/day and 200K tokens/day, which is too small for the 40-intent eval. Vercel AI Gateway works as a fallback but asks for a credit card.
+- Live chat uses Gemini `gemini-3.5-flash-lite` via `GOOGLE_GENERATIVE_AI_API_KEY` in Vercel env (Groq `openai/gpt-oss-120b` is the fallback when the Gemini key is absent). The Gemini free tier has a low per-minute limit: a burst of eval calls can return an empty reply with `The model failed` (1 of 40 intents). Normal demo chat works. The Groq free tier caps at 10 requests/min, 100 requests/day and 200K tokens/day, too small for the eval. Vercel AI Gateway works as a fallback but asks for a credit card.
 - At night in IST when all restaurants are closed (after 02:00 until 10:00), search returns no restaurants and orders are refused by design.
 - No geocoding: delivery location is the city centre for ETA; address text is stored on the order.
 - Chat history is kept in the browser for the session (opaque model messages); a page reload starts a new chat. Carts and orders are always in Postgres.

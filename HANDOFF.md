@@ -3,7 +3,7 @@ Due Sun 27 Dec 2026, 11:59 PM IST. Solo. Explain every change to the owner (AI c
 Stack: Next.js 16 (TS), Vercel, Neon Postgres (pg), MCP TypeScript SDK v1, zod, AI SDK 7 + Gemini/Groq.
 Live: https://cuddly-memory-theta.vercel.app
 
-## Status (26 Dec 14:35 IST)
+## Status (26 Dec 15:58 IST)
 DONE and pushed:
 - Schema + 120 restaurants + 3000 dishes seeded in Neon (do NOT run `npm run seed` on live: it drops tables).
 - Guardrails in `lib/guardrails.ts`: diet, profile allergens, request allergens (`extra_allergens`) with aliases ("peanuts" -> "peanut"), high-value limit 2000.
@@ -26,12 +26,17 @@ DONE (26 Dec 14:35 IST):
 - Gemini default changed to `gemini-3.5-flash-lite` (`gemini-2.5-flash` is deprecated and now routes there). Gemini has a free tier for this model; the chat route already uses Gemini first when `GOOGLE_GENERATIVE_AI_API_KEY` is present.
 - Eval script gained `--gap` (pause after each chat turn) and `--retries` (retry a rate-limited turn).
 
+DONE (26 Dec 15:58 IST):
+- Gemini key added to Vercel Production as `GOOGLE_GENERATIVE_AI_API_KEY`. Live chat now uses `gemini-3.5-flash-lite`; checked with curl (streaming text + tool calls).
+- Full 40-intent eval run on the live URL (`--concurrency=1 --gap=8000 --retries=4`, 15:24-15:54 IST): 33/40 pass (82.5%), 0 constraint violations, avg 4.1 tool calls, avg 6.0 s per intent, 593,936 input / 6,575 output tokens, est. $0.1946 total ($0.0049/intent at Gemini list price; free tier = $0). Raw JSON in `eval-results.json`.
+- 7 fails, all explained in README "Eval results": #4, #5, #15, #29 model behavior (cart changed instead of asking; alternatives offered instead of cart + confirmation); #20, #34 impossible ask (no dessert under Rs 150 in Mumbai/Hyderabad); #40 free-tier rate-limit empty reply (passed in an earlier run).
+- Eval checker fixes: refusal regex accepts "don't serve" and "how about"; high-value check no longer says "order placed after first yes" when no prompt was sent.
+- README (M4, M6, Eval results, Known limits, AI log) and HANDOFF updated; eval-results.json committed.
+
 OPEN / NEXT:
-1. Add a free Gemini API key to Vercel Production as `GOOGLE_GENERATIVE_AI_API_KEY` (https://aistudio.google.com/apikey), then redeploy.
-2. Run the eval when restaurants are open in IST (10:00-23:00 or 18:00-02:00):
-   `npm run eval -- --base=https://cuddly-memory-theta.vercel.app --concurrency=2 --gap=1000 --json=eval-results.json`
-   Then paste the SUMMARY into README "Eval results", update M6 and Known limits.
-3. Optional: browser check of /chat with a preview + yes during open hours.
+1. Optional: browser check of /chat with a preview + yes during open hours.
+2. Optional: improve model prompts so "chicken biryani for two" adds an alternative to cart and asks to confirm, and "something nice" asks a clarifying question with an empty cart. Then rerun the eval.
+3. Note: Gemini free tier has a low per-minute limit. Bursts of eval calls can give `The model failed`; normal demo chat works.
 
 ## Safety contract (enforced in code)
 - Every cart line is checked with `violations(user, dish, extra)` in add_to_cart, preview_order and place_order.
