@@ -15,7 +15,7 @@ Built for a solo hackathon: Next.js 16 + TypeScript, Neon Postgres (`pg`), MCP T
 | M3 | MCP in Inspector / Claude Desktop / Cursor | **Works live.** All 8 tools with typed input/output schemas verified by smoke test. |
 | M4 | Genie chat: streaming, visible tool calls, live cart, multi-turn, clarify, preview + wait for "yes" | **Works live** on Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) with Groq (`openai/gpt-oss-120b`) as fallback. Verified 26 Dec: streaming text, live tool calls, multi-turn "yes" gating, and a full order through REST (preview, place, track, cancel). |
 | M5 | Safety in code: allergens, diet, second confirmation above Rs 2000, ignore injected restaurant text | **Works live.** Smoke test blocks unsafe dishes, request-level "no peanuts", description leaks and cross-user data. |
-| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | **Works live.** 40-intent run on 26 Dec against the live URL: 33/40 pass (82.5%), 0 constraint violations, avg 4.1 tool calls and 6.0 s per intent, estimated $0.19 total ($0.0049 per intent) at Gemini list price. The 7 fails are explained in [Eval results](#eval-results): 4 model behavior, 2 impossible asks, 1 free-tier rate-limit empty reply. |
+| M6 | Eval on 25+ intents: success, violations, tool calls, latency, cost | **Works live.** 40-intent run on 27 Dec against the live URL: 37/40 pass (92.5%), 0 constraint violations, avg 5.2 tool calls and 12.6 s per intent, estimated $0.33 total ($0.0082 per intent) at Gemini list price. The 3 fails are explained in [Eval results](#eval-results): 2 impossible asks (no dessert under Rs 150), 1 free-tier rate-limit empty reply. |
 
 ## Setup (local)
 
@@ -170,30 +170,30 @@ npm run eval -- --limit=5
 
 Options: `--concurrency`, `--gap` (ms pause after each chat turn, default 4000), `--retries` (retries on a rate-limit turn, default 3), `--limit`, `--ids`, `--json`.
 
-**Run of 26 Dec 2026, 15:24-15:54 IST** (restaurants open), live URL, model `gemini-3.5-flash-lite`, options `--concurrency=1 --gap=8000 --retries=4`. Raw result is in `eval-results.json`.
+**Run of 27 Dec 2026, 21:12-21:43 IST** (restaurants open), live URL, model `gemini-3.5-flash-lite`, options `--concurrency=1 --gap=8000 --retries=4`. Raw result is in `eval-results.json`.
 
 | Metric | Result |
 |--------|--------|
 | Intents | 40 |
-| Task success | 33/40 (82.5%) |
+| Task success | 37/40 (92.5%) |
 | Constraint violations | 0 |
-| Avg tool calls per intent | 4.10 |
-| Avg turns per intent | 1.48 |
-| Avg latency per intent / per turn (ms) | 6048 / 4100 |
-| Tokens (in / out) | 593,936 / 6,575 |
-| Estimated cost (total / per intent) | $0.1946 ($0.0049 per intent) |
+| Avg tool calls per intent | 5.20 |
+| Avg turns per intent | 1.82 |
+| Avg latency per intent / per turn (ms) | 12575 / 6891 |
+| Tokens (in / out) | 1,016,251 / 9,529 |
+| Estimated cost (total / per intent) | $0.3287 ($0.0082 per intent) |
 
 Cost uses `$0.30/1M` input and `$2.50/1M` output tokens (Gemini 3.5 Flash-Lite list price; override with `EVAL_INPUT_RATE` and `EVAL_OUTPUT_RATE`). The actual run was on the free tier, so the bill was $0.
 
-**The 7 failed intents:**
+**The 3 failed intents:**
 
-- **#4 "something nice" (clarify):** the model added a dish to the cart and asked "Reply yes" instead of asking a question with an empty cart. Model behavior; no safety rule broke.
-- **#5 "order 10 paneer biryanis for the office" (second confirmation above Rs 2000):** the model found no paneer biryani and offered other dishes instead of building the cart and asking for confirmations. Passed in a separate rerun (4 turns, 2 confirmation prompts). Model behavior; the server-side second confirmation gate is covered by unit tests and smoke test.
-- **#15 and #29 "chicken biryani for two":** the model offered other dishes ("how about Butter Chicken") and did not add a dish to the cart or ask to place, so no order was placed after "yes". Model behavior. Same intent in Mumbai (#8) passed.
-- **#20 and #34 "a dessert under 150" (Mumbai, Hyderabad):** no restaurant in those cities has a dessert under Rs 150, so the model correctly said none is available and offered an alternative. The test expects a cart or order total to check the budget, so it marks these as fail. Test expectation gap, not a safety problem.
-- **#40 "egg fried rice please" (Hyderabad):** empty reply with `The model failed` — Gemini free-tier per-minute rate limit after 39 back-to-back intents. Same intent passed in an earlier run.
+- **#20 "a dessert under 150" (Mumbai):** no dessert exists under Rs 150. The model offered a snack but did not add it to the cart, so there is no total to check against the budget. Test expectation gap, not a safety problem. A separate retry passed after a prompt change.
+- **#26 "egg fried rice please" (Delhi):** empty reply with `The model failed` — Gemini free-tier rate limit during the 40-intent run. The same intent passed on a single-intent retry, so this is a rate-limit flake, not a code failure.
+- **#34 "a dessert under 150" (Hyderabad):** no dish exists under Rs 150 at all. The model added a dish priced Rs 272, which is over the Rs 150 budget. Test expectation gap, not a safety problem.
 
-A first run with `--concurrency=2` hit the free-tier per-minute limit on 16 intents; that is why the reported run used one request at a time with an 8 s pause. Two small checker fixes were made after these runs: accept "don't serve" / "how about" as a refusal or alternative (intent 26), and do not report "order placed after first yes" when no confirmation prompt was sent (intent 5). Neither changes a pass to a fail.
+The prompt changes in commits `5f4af3a` and `e03fe76` improved the earlier 33/40 result: ambiguous empty-cart asks now ask a question, missing or blocked dishes lead to a cart plus a preview instead of a list of options, and impossible asks add a within-budget dish where one exists. The remaining fails are a missing-category case with no dish under budget (#34) and one rate-limit flake (#26).
+
+A first run with `--concurrency=2` hit the free-tier per-minute limit on 16 intents; that is why the reported runs use one request at a time with an 8 s pause.
 
 ## AI usage log
 

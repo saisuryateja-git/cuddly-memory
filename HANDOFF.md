@@ -34,9 +34,8 @@ DONE (26 Dec 15:58 IST):
 - README (M4, M6, Eval results, Known limits, AI log) and HANDOFF updated; eval-results.json committed.
 
 OPEN / NEXT:
-0. Prompt improvement pushed (commit 5f4af3a, 26 Dec 16:35 IST): ambiguous ask with empty cart must not touch the cart (rule 10); a missing or blocked dish now leads to the closest safe replacement added to the cart plus a preview, instead of a list of options (rules 11-12). Target: #4, #5, #15, #20, #29, #34. Rerun of the 7 fails was NOT done: the Gemini free tier daily cap (500 requests/day for `gemini-3.5-flash-lite`) was reached at about 16:35 IST on 26 Dec; it resets about 13:35 IST on 27 Dec. Until then live chat returns `The model failed` (the same error text also showed the quota message). After the reset, run:
-   npm run eval -- --base=https://cuddly-memory-theta.vercel.app --ids=4,5,15,20,29,34,40 --concurrency=1 --gap=8000 --retries=4 --json=/tmp/eval-7.json
-   Then run the full 40 intents and update README + eval-results.json.
+0. Prompt improvements pushed (commits 5f4af3a and e03fe76). Full 40-intent eval rerun on 27 Dec 21:12-21:43 IST: 37/40 pass (92.5%), 0 constraint violations. Fails: #20 (no cart total), #26 (rate-limit flake, passed on retry), #34 (total 272 over budget 150). Raw result copied to eval-results.json. README updated.
+   Optional: record the demo video before the daily quota resets (about 13:30 IST on 28 Dec).
 1. Optional: browser check of /chat with a preview + yes during open hours.
 2. Note: Gemini free tier has a low per-minute limit and a 500 requests/day cap. One agent turn with tool calls uses several requests, so a 40-intent eval plus demos can use a full day. Normal demo chat works after the daily reset, or add a paid Gemini key or a second provider key.
 
